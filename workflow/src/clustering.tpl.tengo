@@ -2,7 +2,7 @@ self := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 
-math := import("math")
+resources := import(":resources")
 
 processResultsSw := assets.importSoftware("@platforma-open/milaboratories.paratope-clustering.software:process-results")
 mmseqsSw := assets.importSoftware("@platforma-open/soedinglab.software-mmseqs2:main")
@@ -15,12 +15,12 @@ self.validateInputs({
 	paratopeSequences: "any",
 	cloneTable: "any",
 	isSingleCell: "boolean",
+	pairedChains: "boolean",
 	identity: "number",
 	similarityType: "string",
 	coverageThreshold: "number",
 	coverageMode: "number",
 	numSequences: "number",
-	"mem,?": "number",
 	"cpu,?": "number"
 })
 
@@ -78,12 +78,6 @@ self.body(func(inputs) {
         // from clustering and alignment steps; 60% leaves headroom for all of that
         memLimit := "{int(max(system.ram.gb*60/100,1))}" + "G"
 
-		baseMemGiB := 32
-		if !is_undefined(inputs.mem) {
-			baseMemGiB = inputs.mem
-		}
-
-		mem := string(baseMemGiB) + "GiB"
 		cpu := 16
 
 		if !is_undefined(inputs.cpu) {
@@ -95,7 +89,7 @@ self.body(func(inputs) {
 
 		mmseqsBuilder := exec.builder().
 			software(mmseqsSw).
-			mem(mem).
+			mem(resources.mmseqsRam).
 			cpu(cpu).
 			printErrStreamToStdout().
 			arg("easy-cluster").
@@ -136,11 +130,10 @@ self.body(func(inputs) {
 		// Step 2: Process results
 		result := exec.builder().
 			software(processResultsSw).
-			mem(string(int(math.max(32, baseMemGiB / 2))) + "GiB").
-			cpu(8).
+			resources({ onCPU: { cpu: 8, ram: resources.processResultsRam(inputs.pairedChains) } }).
 			addFile("clusters.tsv", clusters).
 			addFile("cloneTable.tsv", inputs.cloneTable).
-			addFile("paratopeSequences.tsv", inputs.paratopeSequences).
+			addFile("paratopeSequences.tsv", inputs.paratopeSequences, { tag: "paratopeSequences" }).
 			saveFile("abundances.tsv").
 			saveFile("cluster-to-seq.tsv").
 			saveFile("clone-to-cluster.tsv").

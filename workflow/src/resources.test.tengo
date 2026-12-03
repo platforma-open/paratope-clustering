@@ -1,0 +1,57 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+resources := import(":resources")
+
+f := exec.formula
+
+_gib := func(n) { return n * 1073741824 }
+
+// Evaluate a RAM formula against one fake input of sizeBytes under tag.
+_eval := func(node, tag, sizeBytes) {
+	fileName := "input.tsv"
+	tags := {}
+	tags[tag] = [fileName]
+	resolved := f.resolveAst(node, tags, [fileName])
+	resolver := {
+		size:      func(files) { return sizeBytes },
+		lineCount: func(files) { return 0 }
+	}
+	return f.evaluateResource(resolved, resolver, "test")
+}
+
+TestParapredRam := func() {
+	// The 4 GiB floor carries small inputs: 10^4 paired rows.
+	test.isEqual(_gib(4), _eval(resources.parapredRam(true, undefined), "seqTable", 2590000))
+	test.isEqual(_gib(4), _eval(resources.parapredRam(false, undefined), "seqTable", 0))
+
+	// 10^6 paired rows: need 0.4 + 8.2 GiB, request about 17.2 GiB (measured peak 7.8).
+	paired1m := _eval(resources.parapredRam(true, undefined), "seqTable", 259059835)
+	test.isTrue(paired1m > _gib(17) && paired1m < _gib(18))
+
+	// 3x10^6 paired rows (797,344,951 B): measured peak 21.05 GiB; request at least 2x.
+	test.isTrue(_eval(resources.parapredRam(true, undefined), "seqTable", 797344951) > _gib(42))
+
+	// 10^6 single-chain rows (140,882,607 B): measured peak 4.28 GiB; request at least 2x.
+	single1m := _eval(resources.parapredRam(false, undefined), "seqTable", 140882607)
+	test.isTrue(single1m > _gib(8) && single1m < _gib(10))
+
+	// The Memory setting replaces the formula.
+	test.isEqual("48GiB", resources.parapredRam(true, 48))
+	test.isEqual("2GiB", resources.parapredRam(false, 2))
+}
+
+TestProcessResultsRam := func() {
+	test.isEqual(_gib(4), _eval(resources.processResultsRam(true), "paratopeSequences", 1400000))
+
+	// 3x10^6 paired rows (459,939,125 B): measured peak 9.48 GiB; request at least 2x.
+	test.isTrue(_eval(resources.processResultsRam(true), "paratopeSequences", 459939125) > _gib(19))
+
+	// 629,653 single-chain rows (55,767,181 B): measured peak 1.46 GiB.
+	single := _eval(resources.processResultsRam(false), "paratopeSequences", 55767181)
+	test.isTrue(single > _gib(4) && single < _gib(5))
+}
+
+TestFlatSteps := func() {
+	test.isEqual("4GiB", resources.mmseqsRam)
+	test.isEqual("4GiB", resources.smallStepRam)
+}

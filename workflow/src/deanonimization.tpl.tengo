@@ -3,6 +3,8 @@ smart := import("@platforma-sdk/workflow-tengo:smart")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 maps := import("@platforma-sdk/workflow-tengo:maps")
 
+resources := import(":resources")
+
 self.defineOutputs("deanonimizedTsv")
 
 self.awaitState("clusteringResult", "ResourceReady")
@@ -39,7 +41,7 @@ self.body(func(args) {
 
 	deanonimizedTsv := args.clusteringResult
 	if !is_undefined(deanonimizedTsv) {
-		wf := pt.workflow().mem("16GiB").cpu(2)
+		wf := pt.workflow().mem(resources.smallStepRam).cpu(2)
 
 		df := wf.frame(deanonimizedTsv, {
 			xsvType: "tsv",
