@@ -15,7 +15,6 @@ self.validateInputs({
 	paratopeSequences: "any",
 	cloneTable: "any",
 	isSingleCell: "boolean",
-	pairedChains: "boolean",
 	identity: "number",
 	similarityType: "string",
 	coverageThreshold: "number",
@@ -73,10 +72,10 @@ self.body(func(inputs) {
 		}
 	} else {
 		// Step 1: Run MMseqs2 clustering on paratope FASTA
-		// --split-memory-limit controls only the prefilter database splitting;
-        // actual peak usage is ~125% of this value, plus uncontrolled memory
-        // from clustering and alignment steps; 60% leaves headroom for all of that
-        memLimit := "{int(max(system.ram.gb*60/100,1))}" + "G"
+		// --split-memory-limit controls only the prefilter database splitting; peak use is
+		// about 125 % of it plus clustering and alignment memory, so 60 % of the grant.
+		// int(): "/" yields a float, and MMseqs2 takes an integer size
+		memLimit := "{int(system.ram.mib * 60 / 100)}M"
 
 		cpu := 16
 
@@ -89,14 +88,13 @@ self.body(func(inputs) {
 
 		mmseqsBuilder := exec.builder().
 			software(mmseqsSw).
-			mem(resources.mmseqsRam).
-			cpu(cpu).
+			resources({ onCPU: { cpu: cpu, ram: resources.mmseqsRam } }).
 			printErrStreamToStdout().
 			arg("easy-cluster").
 			arg("input.fasta").
 			arg("result").
 			arg("tmp").
-			arg("--split-memory-limit").argWithVar(memLimit).
+			arg("--split-memory-limit").argExpr(memLimit).
 			arg("--threads").argWithVar("{system.cpu}").
 			arg("--min-seq-id").arg(string(inputs.identity)).
 			arg("-c").arg(string(inputs.coverageThreshold)).
@@ -119,7 +117,7 @@ self.body(func(inputs) {
 		}
 
 		mmseqs := mmseqsBuilder.
-			addFile("input.fasta", inputs.fasta).
+			addFile("input.fasta", inputs.fasta, { tag: "fasta" }).
 			saveFile("result_cluster.tsv").
 			saveStdoutStream().
 			run()
@@ -130,10 +128,10 @@ self.body(func(inputs) {
 		// Step 2: Process results
 		result := exec.builder().
 			software(processResultsSw).
-			resources({ onCPU: { cpu: 8, ram: resources.processResultsRam(inputs.pairedChains) } }).
+			resources({ onCPU: { cpu: 8, ram: resources.processResultsRam } }).
 			addFile("clusters.tsv", clusters).
-			addFile("cloneTable.tsv", inputs.cloneTable).
-			addFile("paratopeSequences.tsv", inputs.paratopeSequences, { tag: "paratopeSequences" }).
+			addFile("cloneTable.tsv", inputs.cloneTable, { tag: "cloneTable" }).
+			addFile("paratopeSequences.tsv", inputs.paratopeSequences).
 			saveFile("abundances.tsv").
 			saveFile("cluster-to-seq.tsv").
 			saveFile("clone-to-cluster.tsv").

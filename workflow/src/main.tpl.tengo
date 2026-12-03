@@ -285,7 +285,6 @@ wf.body(func(args) {
 		paratopeThreshold: args.paratopeThreshold
 	}, {
 		metaInputs: {
-			pairedChains: numChains > 1,
 			mem: args.mem,
 			cpu: args.cpu
 		}
@@ -309,7 +308,6 @@ wf.body(func(args) {
 		numSequences: numSequences
 	}, {
 		metaInputs: {
-			pairedChains: numChains > 1,
 			cpu: args.cpu
 		}
 	})
