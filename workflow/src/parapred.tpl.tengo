@@ -11,7 +11,6 @@ self.validateInputs({
 	emptyOrNot: "any",
 	seqTable: "any",
 	paratopeThreshold: "number",
-	pairedChains: "boolean",
 	"mem,?": "number",
 	"cpu,?": "number"
 })
@@ -34,7 +33,7 @@ self.body(func(inputs) {
 
 	result := exec.builder().
 		software(parapredSw).
-		resources({ onCPU: { cpu: cpu, ram: resources.parapredRam(inputs.pairedChains, inputs.mem) } }).
+		resources({ onCPU: { cpu: cpu, ram: resources.parapredRam(inputs.mem) } }).
 		addFile("input.tsv", inputs.seqTable, { tag: "seqTable" }).
 		arg("--input").arg("input.tsv").
 		arg("--threshold").arg(string(inputs.paratopeThreshold)).
