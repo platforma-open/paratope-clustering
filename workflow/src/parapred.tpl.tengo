@@ -2,6 +2,8 @@ self := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 
+resources := import(":resources")
+
 parapredSw := assets.importSoftware("@platforma-open/milaboratories.paratope-clustering.software:run-parapred-pipeline")
 
 self.validateInputs({
@@ -9,6 +11,7 @@ self.validateInputs({
 	emptyOrNot: "any",
 	seqTable: "any",
 	paratopeThreshold: "number",
+	pairedChains: "boolean",
 	"mem,?": "number",
 	"cpu,?": "number"
 })
@@ -24,22 +27,18 @@ self.body(func(inputs) {
 		}
 	}
 
-	mem := "16GiB"
 	cpu := 2
-	if !is_undefined(inputs.mem) {
-		mem = string(inputs.mem) + "GiB"
-	}
 	if !is_undefined(inputs.cpu) {
 		cpu = inputs.cpu
 	}
 
 	result := exec.builder().
 		software(parapredSw).
-		mem(mem).
-		cpu(cpu).
-		addFile("input.tsv", inputs.seqTable).
+		resources({ onCPU: { cpu: cpu, ram: resources.parapredRam(inputs.pairedChains, inputs.mem) } }).
+		addFile("input.tsv", inputs.seqTable, { tag: "seqTable" }).
 		arg("--input").arg("input.tsv").
 		arg("--threshold").arg(string(inputs.paratopeThreshold)).
+		arg("--threads").argWithVar("{system.cpu}").
 		saveFile("output.fasta").
 		saveFile("paratope-sequences.tsv").
 		saveFile("probability-distribution.tsv").

@@ -1,0 +1,66 @@
+// Memory requests of the heavy steps, from input size.
+//
+//     request = max(minRequestGiB, 2 x need),  need = intercept + rows x ramPerRow
+//     rows    = size(input) / bytesPerRow
+//
+// Need is the larger of cgroup peak and max RSS, fitted on synthetic and real inputs
+// up to 3x10^6 rows. bytesPerRow is measured on the profiling inputs, whose clonotype
+// keys are shorter than the block's (11 vs 20 characters); the shorter keys give fewer
+// bytes per row, so more rows per byte and a larger request. No upper bound: the
+// backend clamps a request to the node maximum.
+
+exec := import("@platforma-sdk/workflow-tengo:exec")
+
+f := exec.formula
+
+// Floor of every request, GiB
+minRequestGiB := 4
+
+// Parapred, input tag "seqTable"
+parapredInterceptMiB := 410          // 0.4 GiB: model and runtime
+parapredRamPerPairedRow := 8805      // bytes of RAM per paired row: 8.2 GiB per 10^6 (7.4 fitted, +11 % for long CDRs)
+parapredRamPerSingleRow := 4403      // bytes of RAM per single-chain row: half of paired (4.3 GiB measured at 10^6)
+seqTableBytesPerPairedRow := 259     // seqTable TSV bytes per paired row (259,059,835 B / 10^6 rows)
+seqTableBytesPerSingleRow := 137     // seqTable TSV bytes per single-chain row (86,385,395 B / 629,653 real rows)
+
+// process-results, input tag "paratopeSequences"
+processResultsInterceptMiB := 307    // 0.3 GiB
+processResultsRamPerRow := 3329      // bytes of RAM per row: 3.1 GiB per 10^6
+paratopeBytesPerPairedRow := 140     // paratope-sequences TSV bytes per paired row (140,119,512 B / 10^6 rows)
+paratopeBytesPerSingleRow := 88      // paratope-sequences TSV bytes per single-chain row (55,767,181 B / 629,653 real rows)
+
+// MMseqs2 easy-cluster on the paratope FASTA: under 2 GiB at 3x10^6 sequences
+mmseqsRamGiB := 4
+
+// Small steps (empty check, deanonymization): under 1.5 GiB
+smallStepRamGiB := 4
+
+_request := func(tag, interceptMiB, ramPerRow, bytesPerRow) {
+	need := f.mib(interceptMiB).plus(f.size(tag).dividedBy(bytesPerRow).times(ramPerRow))
+	return need.times(2).atLeast(f.gib(minRequestGiB))
+}
+
+// parapredRam: the RAM of the Parapred step. overrideGiB, the block's Memory setting,
+// replaces the formula when set.
+parapredRam := func(paired, overrideGiB) {
+	if !is_undefined(overrideGiB) {
+		return string(overrideGiB) + "GiB"
+	}
+	if paired {
+		return _request("seqTable", parapredInterceptMiB, parapredRamPerPairedRow, seqTableBytesPerPairedRow)
+	}
+	return _request("seqTable", parapredInterceptMiB, parapredRamPerSingleRow, seqTableBytesPerSingleRow)
+}
+
+// processResultsRam: the RAM of the process-results step.
+processResultsRam := func(paired) {
+	bytesPerRow := paired ? paratopeBytesPerPairedRow : paratopeBytesPerSingleRow
+	return _request("paratopeSequences", processResultsInterceptMiB, processResultsRamPerRow, bytesPerRow)
+}
+
+export {
+	parapredRam: parapredRam,
+	processResultsRam: processResultsRam,
+	mmseqsRam: string(mmseqsRamGiB) + "GiB",
+	smallStepRam: string(smallStepRamGiB) + "GiB"
+}
