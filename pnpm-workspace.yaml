@@ -14,7 +14,7 @@ catalog:
   '@platforma-sdk/workflow-tengo': 7.1.0
   '@platforma-sdk/block-tools': 2.22.4
   '@platforma-sdk/model': 1.95.0
-  '@platforma-sdk/ui-vue': 1.95.0
+  '@platforma-sdk/ui-vue': 1.96.0
   '@platforma-sdk/test': 1.95.0
   '@platforma-sdk/tengo-builder': 4.1.32
   '@platforma-sdk/package-builder': 3.18.1
@@ -30,10 +30,26 @@ catalog:
 
   # Common dependencies - can use ^ or ~
   'typescript': ~5.6.3
-  'turbo': ^2.6.1
+  'turbo': ~2.11.10
   'vitest': ^4.0.10
   'eslint': ^9.25.1
   'vue': 3.5.44
   'shx': ^0.4.0
   '@changesets/cli': ^2.29.7
   "@platforma-sdk/block-kind": 1.1.1
+  cross-env: ~10.1.0
+minimumReleaseAgeExclude:
+  - "@milaboratories/*"
+  - "@platforma-sdk/*"
+  - "@platforma-open/*"
+  - "@milaboratories-poc/*"
+  - '@babel/helper-string-parser@7.29.17'
+  - '@babel/helper-validator-identifier@7.29.17'
+  - '@babel/parser@7.29.17'
+  - '@babel/types@7.29.17'
+  - bare-url@2.7.0
+allowBuilds:
+  "@milaboratories/tengo-tester": false
+  esbuild: false
+  protobufjs: false
+  "@milaboratories/pframes-rs-node": true
