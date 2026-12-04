@@ -1,0 +1,58 @@
+// Memory requests of the heavy steps, from input size.
+//
+//     request = max(minRequestGiB, 2 x need),  need = intercept + ramPerByte x size(input)
+//
+// Need is the larger of cgroup peak and max RSS. Bytes per row are measured on profiling
+// inputs whose clonotype keys are 11 characters against 20 in the block: fewer bytes per
+// row, so a larger request per row. No upper bound: the backend clamps a request to the
+// node maximum.
+
+exec := import("@platforma-sdk/workflow-tengo:exec")
+
+f := exec.formula
+
+// Floor of every request, GiB
+minRequestGiB := 4
+
+// Parapred, input tag "seqTable": 0.4 GiB + 8.2 GiB per 10^6 paired rows (7.4 fitted,
+// +11 % for long CDRs) at 259 seqTable bytes per paired row. Single-chain rows need about
+// half the RAM at about half the bytes, so one per-byte rate covers both.
+parapredInterceptMiB := 410
+parapredRamPerByte := 34             // bytes of RAM per seqTable byte
+
+// process-results, input tag "cloneTable" (one row per sample x clonotype, loaded whole).
+// Upper envelope of: 1 sample per clonotype, 10^6 and 3x10^6 clonotypes, 316 and 973 MB,
+// cgroup peak 3.61 and 9.48 GiB; 3 samples per clonotype, 88 and 264 MB, RSS 0.69 and
+// 1.75 GiB (6.5 bytes of RAM per byte between the two).
+processResultsInterceptMiB := 819    // 0.8 GiB
+processResultsRamPerByte := 10       // bytes of RAM per cloneTable byte
+
+// MMseqs2 easy-cluster, input tag "fasta" (Parapred output): 1 GiB + 0.35 GiB per 10^6
+// sequences (10^6: 1.25 GiB, 3x10^6: 1.87 GiB) at 45 FASTA bytes per sequence, the
+// smallest measured (single-chain; paired is 67-74).
+mmseqsInterceptMiB := 1024
+mmseqsRamPerByte := 9                // bytes of RAM per FASTA byte (8.4 rounded up)
+
+// Empty check: under 1.5 GiB
+smallStepRamGiB := 4
+
+_request := func(tag, interceptMiB, ramPerByte) {
+	need := f.mib(interceptMiB).plus(f.size(tag).times(ramPerByte))
+	return need.times(2).atLeast(f.gib(minRequestGiB))
+}
+
+// parapredRam: the RAM of the Parapred step. overrideGiB, the block's Memory setting,
+// replaces the formula when set.
+parapredRam := func(overrideGiB) {
+	if !is_undefined(overrideGiB) {
+		return string(overrideGiB) + "GiB"
+	}
+	return _request("seqTable", parapredInterceptMiB, parapredRamPerByte)
+}
+
+export {
+	parapredRam: parapredRam,
+	processResultsRam: _request("cloneTable", processResultsInterceptMiB, processResultsRamPerByte),
+	mmseqsRam: _request("fasta", mmseqsInterceptMiB, mmseqsRamPerByte),
+	smallStepRam: string(smallStepRamGiB) + "GiB"
+}

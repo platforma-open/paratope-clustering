@@ -221,7 +221,10 @@ const clusterAxis = computed<AxisId>(() => {
           :step="1"
           :maxValue="1012"
         >
-          <template #tooltip> Sets the amount of memory to use for the clustering. </template>
+          <template #tooltip>
+            Memory for paratope prediction; when large, also raises the table-building steps. Leave
+            empty to size it from the input.
+          </template>
         </PlNumberField>
 
         <PlNumberField

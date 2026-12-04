@@ -1,0 +1,70 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+exec := import("@platforma-sdk/workflow-tengo:exec")
+resources := import(":resources")
+
+f := exec.formula
+
+_gib := func(n) { return n * 1073741824 }
+
+// Evaluate a RAM formula against one fake input of sizeBytes under tag.
+_eval := func(node, tag, sizeBytes) {
+	fileName := "input.tsv"
+	tags := {}
+	tags[tag] = [fileName]
+	resolved := f.resolveAst(node, tags, [fileName])
+	resolver := {
+		size:      func(files) { return sizeBytes },
+		lineCount: func(files) { return 0 }
+	}
+	return f.evaluateResource(resolved, resolver, "test")
+}
+
+TestParapredRam := func() {
+	// The 4 GiB floor carries small inputs: 10^4 paired rows.
+	test.isEqual(_gib(4), _eval(resources.parapredRam(undefined), "seqTable", 2590000))
+	test.isEqual(_gib(4), _eval(resources.parapredRam(undefined), "seqTable", 0))
+
+	// 10^6 paired rows (259,059,835 B): measured peak 7.81 GiB; request at least 2x.
+	paired1m := _eval(resources.parapredRam(undefined), "seqTable", 259059835)
+	test.isTrue(paired1m > _gib(16) && paired1m < _gib(18))
+
+	// 3x10^6 paired rows (797,344,951 B): measured peak 21.05 GiB.
+	test.isTrue(_eval(resources.parapredRam(undefined), "seqTable", 797344951) > _gib(42))
+
+	// 10^6 single-chain rows (140,882,607 B): measured peak 4.28 GiB.
+	test.isTrue(_eval(resources.parapredRam(undefined), "seqTable", 140882607) > _gib(8))
+
+	// Long CDRs, 10^6 paired rows (286,790,700 B): measured peak 7.91 GiB.
+	test.isTrue(_eval(resources.parapredRam(undefined), "seqTable", 286790700) > _gib(16))
+
+	// The Memory setting replaces the formula.
+	test.isEqual("48GiB", resources.parapredRam(48))
+	test.isEqual("2GiB", resources.parapredRam(2))
+}
+
+TestProcessResultsRam := func() {
+	test.isEqual(_gib(4), _eval(resources.processResultsRam, "cloneTable", 1000000))
+
+	// 3x10^6 clonotypes, 1 sample each (973,389,311 B): measured peak 9.48 GiB.
+	test.isTrue(_eval(resources.processResultsRam, "cloneTable", 973389311) > _gib(19))
+
+	// 10^6 clonotypes (315,859,619 B): measured peak 3.61 GiB.
+	test.isTrue(_eval(resources.processResultsRam, "cloneTable", 315859619) > _gib(7))
+
+	// 3x10^5 clonotypes, 3 samples each (264,120,713 B): measured RSS 1.75 GiB.
+	test.isTrue(_eval(resources.processResultsRam, "cloneTable", 264120713) > _gib(3))
+}
+
+TestMmseqsRam := func() {
+	test.isEqual(_gib(4), _eval(resources.mmseqsRam, "fasta", 67059732))
+
+	// 3x10^6 paired sequences (220,594,229 B): measured peak 1.87 GiB.
+	test.isTrue(_eval(resources.mmseqsRam, "fasta", 220594229) > _gib(4))
+
+	// No upper bound: 10^8 single-chain sequences of 45 B ask for 1 + 37.7 GiB need, x2.
+	test.isTrue(_eval(resources.mmseqsRam, "fasta", 4500000000) > _gib(75))
+}
+
+TestFlatSteps := func() {
+	test.isEqual("4GiB", resources.smallStepRam)
+}
