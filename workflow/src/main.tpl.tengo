@@ -308,6 +308,7 @@ wf.body(func(args) {
 		numSequences: numSequences
 	}, {
 		metaInputs: {
+			mem: args.mem,
 			cpu: args.cpu
 		}
 	})

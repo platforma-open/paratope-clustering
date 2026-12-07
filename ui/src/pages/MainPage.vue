@@ -222,8 +222,8 @@ const clusterAxis = computed<AxisId>(() => {
           :maxValue="1012"
         >
           <template #tooltip>
-            Memory for paratope prediction; when large, also raises the table-building steps. Leave
-            empty to size it from the input.
+            Memory for paratope prediction and clustering; large values also raise the memory for
+            preparing the input tables. Leave empty to size it from the input.
           </template>
         </PlNumberField>
 

@@ -20,6 +20,7 @@ self.validateInputs({
 	coverageThreshold: "number",
 	coverageMode: "number",
 	numSequences: "number",
+	"mem,?": "number",
 	"cpu,?": "number"
 })
 
@@ -90,7 +91,7 @@ self.body(func(inputs) {
 		mmseqsBuilder := exec.builder().
 			name("mmseqs-cluster").
 			software(mmseqsSw).
-			resources({ onCPU: { cpu: cpu, ram: resources.mmseqsRam } }).
+			resources({ onCPU: { cpu: cpu, ram: resources.mmseqsRam(inputs.mem) } }).
 			printErrStreamToStdout().
 			arg("easy-cluster").
 			arg("input.fasta").
@@ -131,7 +132,7 @@ self.body(func(inputs) {
 		result := exec.builder().
 			name("process-results").
 			software(processResultsSw).
-			resources({ onCPU: { cpu: 8, ram: resources.processResultsRam } }).
+			resources({ onCPU: { cpu: 8, ram: resources.processResultsRam(inputs.mem) } }).
 			addFile("clusters.tsv", clusters).
 			addFile("cloneTable.tsv", inputs.cloneTable, { tag: "cloneTable" }).
 			addFile("paratopeSequences.tsv", inputs.paratopeSequences).

@@ -41,18 +41,29 @@ _request := func(tag, interceptMiB, ramPerByte) {
 	return need.times(2).atLeast(f.gib(minRequestGiB))
 }
 
-// parapredRam: the RAM of the Parapred step. overrideGiB, the block's Memory setting,
-// replaces the formula when set.
-parapredRam := func(overrideGiB) {
+// overrideGiB, the block's Memory setting, replaces the formula when set.
+_ram := func(overrideGiB, tag, interceptMiB, ramPerByte) {
 	if !is_undefined(overrideGiB) {
 		return string(overrideGiB) + "GiB"
 	}
-	return _request("seqTable", parapredInterceptMiB, parapredRamPerByte)
+	return _request(tag, interceptMiB, ramPerByte)
+}
+
+parapredRam := func(overrideGiB) {
+	return _ram(overrideGiB, "seqTable", parapredInterceptMiB, parapredRamPerByte)
+}
+
+processResultsRam := func(overrideGiB) {
+	return _ram(overrideGiB, "cloneTable", processResultsInterceptMiB, processResultsRamPerByte)
+}
+
+mmseqsRam := func(overrideGiB) {
+	return _ram(overrideGiB, "fasta", mmseqsInterceptMiB, mmseqsRamPerByte)
 }
 
 export {
 	parapredRam: parapredRam,
-	processResultsRam: _request("cloneTable", processResultsInterceptMiB, processResultsRamPerByte),
-	mmseqsRam: _request("fasta", mmseqsInterceptMiB, mmseqsRamPerByte),
+	processResultsRam: processResultsRam,
+	mmseqsRam: mmseqsRam,
 	smallStepRam: string(smallStepRamGiB) + "GiB"
 }

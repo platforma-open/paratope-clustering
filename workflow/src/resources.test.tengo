@@ -43,26 +43,34 @@ TestParapredRam := func() {
 }
 
 TestProcessResultsRam := func() {
-	test.isEqual(_gib(4), _eval(resources.processResultsRam, "cloneTable", 1000000))
+	test.isEqual(_gib(4), _eval(resources.processResultsRam(undefined), "cloneTable", 1000000))
 
 	// 3x10^6 clonotypes, 1 sample each (973,389,311 B): measured peak 9.48 GiB.
-	test.isTrue(_eval(resources.processResultsRam, "cloneTable", 973389311) > _gib(19))
+	test.isTrue(_eval(resources.processResultsRam(undefined), "cloneTable", 973389311) > _gib(19))
 
 	// 10^6 clonotypes (315,859,619 B): measured peak 3.61 GiB.
-	test.isTrue(_eval(resources.processResultsRam, "cloneTable", 315859619) > _gib(7))
+	test.isTrue(_eval(resources.processResultsRam(undefined), "cloneTable", 315859619) > _gib(7))
 
 	// 3x10^5 clonotypes, 3 samples each (264,120,713 B): measured RSS 1.75 GiB.
-	test.isTrue(_eval(resources.processResultsRam, "cloneTable", 264120713) > _gib(3))
+	test.isTrue(_eval(resources.processResultsRam(undefined), "cloneTable", 264120713) > _gib(3))
+
+	// The Memory setting replaces the formula.
+	test.isEqual("48GiB", resources.processResultsRam(48))
+	test.isEqual("2GiB", resources.processResultsRam(2))
 }
 
 TestMmseqsRam := func() {
-	test.isEqual(_gib(4), _eval(resources.mmseqsRam, "fasta", 67059732))
+	test.isEqual(_gib(4), _eval(resources.mmseqsRam(undefined), "fasta", 67059732))
 
 	// 3x10^6 paired sequences (220,594,229 B): measured peak 1.87 GiB.
-	test.isTrue(_eval(resources.mmseqsRam, "fasta", 220594229) > _gib(4))
+	test.isTrue(_eval(resources.mmseqsRam(undefined), "fasta", 220594229) > _gib(4))
 
 	// No upper bound: 10^8 single-chain sequences of 45 B ask for 1 + 37.7 GiB need, x2.
-	test.isTrue(_eval(resources.mmseqsRam, "fasta", 4500000000) > _gib(75))
+	test.isTrue(_eval(resources.mmseqsRam(undefined), "fasta", 4500000000) > _gib(75))
+
+	// The Memory setting replaces the formula.
+	test.isEqual("48GiB", resources.mmseqsRam(48))
+	test.isEqual("2GiB", resources.mmseqsRam(2))
 }
 
 TestFlatSteps := func() {
