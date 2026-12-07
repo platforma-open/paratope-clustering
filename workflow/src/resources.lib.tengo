@@ -33,20 +33,13 @@ processResultsRamPerByte := 10       // bytes of RAM per cloneTable byte
 mmseqsInterceptMiB := 1024
 mmseqsRamPerByte := 9                // bytes of RAM per FASTA byte (8.4 rounded up)
 
-// Empty check: under 1.5 GiB
-smallStepRamGiB := 4
-
-_request := func(tag, interceptMiB, ramPerByte) {
-	need := f.mib(interceptMiB).plus(f.size(tag).times(ramPerByte))
-	return need.times(2).atLeast(f.gib(minRequestGiB))
-}
-
 // overrideGiB, the block's Memory setting, replaces the formula when set.
 _ram := func(overrideGiB, tag, interceptMiB, ramPerByte) {
 	if !is_undefined(overrideGiB) {
 		return string(overrideGiB) + "GiB"
 	}
-	return _request(tag, interceptMiB, ramPerByte)
+	need := f.mib(interceptMiB).plus(f.size(tag).times(ramPerByte))
+	return need.times(2).atLeast(f.gib(minRequestGiB))
 }
 
 parapredRam := func(overrideGiB) {
@@ -64,6 +57,5 @@ mmseqsRam := func(overrideGiB) {
 export {
 	parapredRam: parapredRam,
 	processResultsRam: processResultsRam,
-	mmseqsRam: mmseqsRam,
-	smallStepRam: string(smallStepRamGiB) + "GiB"
+	mmseqsRam: mmseqsRam
 }

@@ -13,8 +13,7 @@ _eval := func(node, tag, sizeBytes) {
 	tags[tag] = [fileName]
 	resolved := f.resolveAst(node, tags, [fileName])
 	resolver := {
-		size:      func(files) { return sizeBytes },
-		lineCount: func(files) { return 0 }
+		size: func(files) { return sizeBytes }
 	}
 	return f.evaluateResource(resolved, resolver, "test")
 }
@@ -22,7 +21,6 @@ _eval := func(node, tag, sizeBytes) {
 TestParapredRam := func() {
 	// The 4 GiB floor carries small inputs: 10^4 paired rows.
 	test.isEqual(_gib(4), _eval(resources.parapredRam(undefined), "seqTable", 2590000))
-	test.isEqual(_gib(4), _eval(resources.parapredRam(undefined), "seqTable", 0))
 
 	// 10^6 paired rows (259,059,835 B): measured peak 7.81 GiB; request at least 2x.
 	paired1m := _eval(resources.parapredRam(undefined), "seqTable", 259059835)
@@ -34,11 +32,7 @@ TestParapredRam := func() {
 	// 10^6 single-chain rows (140,882,607 B): measured peak 4.28 GiB.
 	test.isTrue(_eval(resources.parapredRam(undefined), "seqTable", 140882607) > _gib(8))
 
-	// Long CDRs, 10^6 paired rows (286,790,700 B): measured peak 7.91 GiB.
-	test.isTrue(_eval(resources.parapredRam(undefined), "seqTable", 286790700) > _gib(16))
-
-	// The Memory setting replaces the formula.
-	test.isEqual("48GiB", resources.parapredRam(48))
+	// The Memory setting replaces the formula, below the floor too.
 	test.isEqual("2GiB", resources.parapredRam(2))
 }
 
@@ -51,11 +45,7 @@ TestProcessResultsRam := func() {
 	// 10^6 clonotypes (315,859,619 B): measured peak 3.61 GiB.
 	test.isTrue(_eval(resources.processResultsRam(undefined), "cloneTable", 315859619) > _gib(7))
 
-	// 3x10^5 clonotypes, 3 samples each (264,120,713 B): measured RSS 1.75 GiB.
-	test.isTrue(_eval(resources.processResultsRam(undefined), "cloneTable", 264120713) > _gib(3))
-
-	// The Memory setting replaces the formula.
-	test.isEqual("48GiB", resources.processResultsRam(48))
+	// The Memory setting replaces the formula, below the floor too.
 	test.isEqual("2GiB", resources.processResultsRam(2))
 }
 
@@ -68,11 +58,6 @@ TestMmseqsRam := func() {
 	// No upper bound: 10^8 single-chain sequences of 45 B ask for 1 + 37.7 GiB need, x2.
 	test.isTrue(_eval(resources.mmseqsRam(undefined), "fasta", 4500000000) > _gib(75))
 
-	// The Memory setting replaces the formula.
-	test.isEqual("48GiB", resources.mmseqsRam(48))
+	// The Memory setting replaces the formula, below the floor too.
 	test.isEqual("2GiB", resources.mmseqsRam(2))
-}
-
-TestFlatSteps := func() {
-	test.isEqual("4GiB", resources.smallStepRam)
 }

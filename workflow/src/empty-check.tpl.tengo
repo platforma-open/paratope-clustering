@@ -2,8 +2,6 @@ self := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets:= import("@platforma-sdk/workflow-tengo:assets")
 
-resources := import(":resources")
-
 emptyCheckSw := assets.importSoftware("@platforma-open/milaboratories.paratope-clustering.software:empty-check")
 
 self.validateInputs({
@@ -17,7 +15,7 @@ self.body(func(inputs) {
 	emptyCheck := exec.builder().
 		name("empty-check").
 		software(emptyCheckSw).
-		mem(resources.smallStepRam).
+		mem("4GiB").
 		cpu(1).
 		addFile("sequences.tsv", inputs.seqTable).
 		arg("--output-dir").arg(".").
