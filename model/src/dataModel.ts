@@ -28,41 +28,34 @@ export const blockDataModel = new DataModelBuilder({ kind })
   // v1 stored a label the UI derived from the clustering parameters; the
   // model now derives it on demand, so the stored copy is dropped.
   .migrate<BlockData>("v2", ({ defaultBlockLabel: _, ...rest }) => rest)
-  // A block created from a template starts on the params its kind accepted; one
-  // created by hand gets the defaults V1 handed out unconditionally. The fields
-  // the contract leaves out are the five view states.
-  .init(({ params }) => {
-    const clustering = {
-      paratopeThreshold: params?.paratopeThreshold ?? DEFAULT_PARATOPE_THRESHOLD,
-      identity: params?.identity ?? DEFAULT_IDENTITY,
-      similarityType: params?.similarityType ?? DEFAULT_SIMILARITY_TYPE,
-      coverageThreshold: params?.coverageThreshold ?? DEFAULT_COVERAGE_THRESHOLD,
-    };
+  // Defaults only: the model declares `applyParams`, so a block created with params
+  // is `applyParams(defaults, params)` and `init` never sees them.
+  .init(() => ({
+    customBlockLabel: "",
+    datasetRef: undefined,
+    filterRef: undefined,
+    paratopeThreshold: DEFAULT_PARATOPE_THRESHOLD,
+    identity: DEFAULT_IDENTITY,
+    similarityType: DEFAULT_SIMILARITY_TYPE,
+    coverageThreshold: DEFAULT_COVERAGE_THRESHOLD,
+    coverageMode: DEFAULT_COVERAGE_MODE,
+    mem: undefined,
+    cpu: undefined,
 
-    return {
-      customBlockLabel: params?.customBlockLabel ?? "",
-      datasetRef: params?.datasetRef,
-      filterRef: params?.filterRef,
-      ...clustering,
-      coverageMode: params?.coverageMode ?? DEFAULT_COVERAGE_MODE,
-      mem: params?.mem,
-      cpu: params?.cpu,
+    tableState: createPlDataTableStateV2(),
+    graphStateBubble: defaultGraphStateBubble(),
+    alignmentModel: {},
+    graphStateHistogram: defaultGraphStateHistogram(),
+    graphStateProbDist: defaultGraphStateProbDist(),
+  }));
 
-      tableState: createPlDataTableStateV2(),
-      graphStateBubble: defaultGraphStateBubble(),
-      alignmentModel: {},
-      graphStateHistogram: defaultGraphStateHistogram(),
-      graphStateProbDist: defaultGraphStateProbDist(),
-    };
-  });
+export const DEFAULT_PARATOPE_THRESHOLD = 0.5;
+export const DEFAULT_IDENTITY = 0.8;
+export const DEFAULT_SIMILARITY_TYPE = "blosum62" as const;
+export const DEFAULT_COVERAGE_THRESHOLD = 0.9;
+export const DEFAULT_COVERAGE_MODE = 0 as const;
 
 // Internals
-
-const DEFAULT_PARATOPE_THRESHOLD = 0.5;
-const DEFAULT_IDENTITY = 0.8;
-const DEFAULT_SIMILARITY_TYPE = "blosum62" as const;
-const DEFAULT_COVERAGE_THRESHOLD = 0.9;
-const DEFAULT_COVERAGE_MODE = 0 as const;
 
 function defaultGraphStateBubble(): BlockData["graphStateBubble"] {
   return {
