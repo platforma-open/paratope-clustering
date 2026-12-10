@@ -17,6 +17,7 @@ import {
 } from "@platforma-sdk/model";
 import { blockDataModel } from "./dataModel";
 import { labelFromParams } from "./label";
+import { applyParams, templateParams } from "./params";
 import type { BlockArgs } from "./types";
 
 export { blockDataModel } from "./dataModel";
@@ -111,19 +112,9 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     };
   })
 
-  // Inverse of the kind's init-params contract.
-  .templateParams((data) => ({
-    datasetRef: data.datasetRef,
-    filterRef: data.filterRef,
-    paratopeThreshold: data.paratopeThreshold,
-    identity: data.identity,
-    similarityType: data.similarityType,
-    coverageThreshold: data.coverageThreshold,
-    coverageMode: data.coverageMode,
-    customBlockLabel: data.customBlockLabel,
-    mem: data.mem,
-    cpu: data.cpu,
-  }))
+  // Data to the kind's params and back (see ./params).
+  .templateParams(templateParams)
+  .applyParams(applyParams)
 
   // `includeNativeLabel: false` was the label default, so the dataset labels are unchanged.
   .output(
