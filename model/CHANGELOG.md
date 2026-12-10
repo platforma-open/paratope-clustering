@@ -1,5 +1,15 @@
 # @platforma-open/milaboratories.paratope-clustering.model
 
+## 1.4.0
+
+### Minor Changes
+
+- 0c2a175: The block now puts its kind's params onto live data itself (`applyParams`), so applying a template or setting params on an existing block writes every setting and keeps the table, alignment and graph view state.
+
+### Patch Changes
+
+- 3f33e7e: Update the SDK to 1.97.
+
 ## 1.3.4
 
 ## 1.3.3

@@ -1,5 +1,14 @@
 # @platforma-open/milaboratories.paratope-clustering.ui
 
+## 1.4.0
+
+### Patch Changes
+
+- 3f33e7e: Update the SDK to 1.97.
+- Updated dependencies [0c2a175]
+- Updated dependencies [3f33e7e]
+  - @platforma-open/milaboratories.paratope-clustering.model@1.4.0
+
 ## 1.3.4
 
 ### Patch Changes
