@@ -1,5 +1,18 @@
 # @platforma-open/milaboratories.paratope-clustering.workflow
 
+## 1.5.0
+
+### Minor Changes
+
+- 2b44e6c: - Memory for paratope prediction and clustering is sized from the input, so large datasets no longer run out of memory and small ones request less
+  - Faster paratope prediction: it uses only the CPU cores granted to it
+  - The Memory setting, when set, is a minimum: a step still requests more when its input needs more
+
+### Patch Changes
+
+- Updated dependencies [2b44e6c]
+  - @platforma-open/milaboratories.paratope-clustering.software@1.1.3
+
 ## 1.4.0
 
 ## 1.3.4
