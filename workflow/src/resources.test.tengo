@@ -32,8 +32,10 @@ TestParapredRam := func() {
 	// 10^6 single-chain rows (140,882,607 B): measured peak 4.28 GiB.
 	test.isTrue(_eval(resources.parapredRam(undefined), "seqTable", 140882607) > _gib(8))
 
-	// The Memory setting replaces the formula, below the floor too.
-	test.isEqual("2GiB", resources.parapredRam(2))
+	// The Memory setting is a minimum: it raises the request and never lowers it.
+	test.isEqual(_gib(64), _eval(resources.parapredRam(64), "seqTable", 2590000))
+	test.isEqual(_gib(4), _eval(resources.parapredRam(2), "seqTable", 2590000))
+	test.isEqual(paired1m, _eval(resources.parapredRam(8), "seqTable", 259059835))
 }
 
 TestProcessResultsRam := func() {
@@ -45,8 +47,10 @@ TestProcessResultsRam := func() {
 	// 10^6 clonotypes (315,859,619 B): measured peak 3.61 GiB.
 	test.isTrue(_eval(resources.processResultsRam(undefined), "cloneTable", 315859619) > _gib(7))
 
-	// The Memory setting replaces the formula, below the floor too.
-	test.isEqual("2GiB", resources.processResultsRam(2))
+	// Result processing takes half the Memory setting as its minimum.
+	test.isEqual(_gib(256), _eval(resources.processResultsRam(512), "cloneTable", 1000000))
+	test.isEqual(_gib(32), _eval(resources.processResultsRam(64), "cloneTable", 1000000))
+	test.isEqual(_gib(4), _eval(resources.processResultsRam(8), "cloneTable", 1000000))
 }
 
 TestMmseqsRam := func() {
@@ -58,6 +62,7 @@ TestMmseqsRam := func() {
 	// No upper bound: 10^8 single-chain sequences of 45 B ask for 1 + 37.7 GiB need, x2.
 	test.isTrue(_eval(resources.mmseqsRam(undefined), "fasta", 4500000000) > _gib(75))
 
-	// The Memory setting replaces the formula, below the floor too.
-	test.isEqual("2GiB", resources.mmseqsRam(2))
+	// The Memory setting is a minimum: it raises the request and never lowers it.
+	test.isEqual(_gib(512), _eval(resources.mmseqsRam(512), "fasta", 67059732))
+	test.isEqual(_gib(4), _eval(resources.mmseqsRam(2), "fasta", 67059732))
 }
