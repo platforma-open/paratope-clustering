@@ -2,7 +2,7 @@ self := import("@platforma-sdk/workflow-tengo:tpl")
 exec := import("@platforma-sdk/workflow-tengo:exec")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 
-math := import("math")
+resources := import(":resources")
 
 processResultsSw := assets.importSoftware("@platforma-open/milaboratories.paratope-clustering.software:process-results")
 mmseqsSw := assets.importSoftware("@platforma-open/soedinglab.software-mmseqs2:main")
@@ -34,6 +34,7 @@ self.body(func(inputs) {
 		numSequences := inputs.numSequences
 
 		emptyFilesBuilder := exec.builder().
+			name("create-empty-files").
 			software(createEmptyFilesSw).
 			mem("1GiB").
 			cpu(1).
@@ -73,17 +74,11 @@ self.body(func(inputs) {
 		}
 	} else {
 		// Step 1: Run MMseqs2 clustering on paratope FASTA
-		// --split-memory-limit controls only the prefilter database splitting;
-        // actual peak usage is ~125% of this value, plus uncontrolled memory
-        // from clustering and alignment steps; 60% leaves headroom for all of that
-        memLimit := "{int(max(system.ram.gb*60/100,1))}" + "G"
+		// --split-memory-limit controls only the prefilter database splitting; peak use is
+		// about 125 % of it plus clustering and alignment memory, so 60 % of the grant.
+		// int(): "/" yields a float, and MMseqs2 takes an integer size
+		memLimit := "{int(system.ram.mib * 60 / 100)}M"
 
-		baseMemGiB := 32
-		if !is_undefined(inputs.mem) {
-			baseMemGiB = inputs.mem
-		}
-
-		mem := string(baseMemGiB) + "GiB"
 		cpu := 16
 
 		if !is_undefined(inputs.cpu) {
@@ -94,15 +89,15 @@ self.body(func(inputs) {
 		isAlignmentScore := similarityType != "sequence-identity"
 
 		mmseqsBuilder := exec.builder().
+			name("mmseqs-cluster").
 			software(mmseqsSw).
-			mem(mem).
-			cpu(cpu).
+			resources({ onCPU: { cpu: cpu, ram: resources.mmseqsRam(inputs.mem) } }).
 			printErrStreamToStdout().
 			arg("easy-cluster").
 			arg("input.fasta").
 			arg("result").
 			arg("tmp").
-			arg("--split-memory-limit").argWithVar(memLimit).
+			arg("--split-memory-limit").argExpr(memLimit).
 			arg("--threads").argWithVar("{system.cpu}").
 			arg("--min-seq-id").arg(string(inputs.identity)).
 			arg("-c").arg(string(inputs.coverageThreshold)).
@@ -125,7 +120,7 @@ self.body(func(inputs) {
 		}
 
 		mmseqs := mmseqsBuilder.
-			addFile("input.fasta", inputs.fasta).
+			addFile("input.fasta", inputs.fasta, { tag: "fasta" }).
 			saveFile("result_cluster.tsv").
 			saveStdoutStream().
 			run()
@@ -135,11 +130,11 @@ self.body(func(inputs) {
 
 		// Step 2: Process results
 		result := exec.builder().
+			name("process-results").
 			software(processResultsSw).
-			mem(string(int(math.max(32, baseMemGiB / 2))) + "GiB").
-			cpu(8).
+			resources({ onCPU: { cpu: 8, ram: resources.processResultsRam(inputs.mem) } }).
 			addFile("clusters.tsv", clusters).
-			addFile("cloneTable.tsv", inputs.cloneTable).
+			addFile("cloneTable.tsv", inputs.cloneTable, { tag: "cloneTable" }).
 			addFile("paratopeSequences.tsv", inputs.paratopeSequences).
 			saveFile("abundances.tsv").
 			saveFile("cluster-to-seq.tsv").

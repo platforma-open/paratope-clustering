@@ -37,6 +37,18 @@ except ImportError as e:
 WEIGHTS_PATH = os.path.join(os.path.dirname(__file__), "weights", "parapred_pytorch.h5")
 
 
+def set_torch_threads(threads):
+    """Limit torch to `threads` intra-op and inter-op threads.
+
+    Torch sizes its pools from the visible cores, not the CPU quota; under a quota
+    smaller than the core count the extra threads are throttled.
+    """
+    if threads is None or threads < 1:
+        return
+    torch.set_num_threads(threads)
+    torch.set_num_interop_threads(threads)
+
+
 def load_model():
     """Load the Parapred model with pretrained weights."""
     model = Parapred()
@@ -141,7 +153,15 @@ def main():
         "--threshold", type=float, default=0.5, help="Paratope probability threshold"
     )
     parser.add_argument("--input", type=str, default="input.tsv", help="Input TSV file")
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=None,
+        help="Torch thread count; set to the job's CPU grant",
+    )
     args = parser.parse_args()
+
+    set_torch_threads(args.threads)
 
     threshold = args.threshold
     t_total = time.time()
