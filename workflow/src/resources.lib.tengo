@@ -35,26 +35,34 @@ mmseqsRamPerByte := 9                // bytes of RAM per FASTA byte (8.4 rounded
 
 // settingGiB, the block's Memory setting, is a minimum when set: the request is the larger
 // of the formula and settingGiB / settingDivisor.
-_ram := func(settingGiB, settingDivisor, tag, interceptMiB, ramPerByte) {
+// fallbackGiB is the request on a backend that cannot report input sizes: the fixed request
+// the block made before the formulas, or the step's share of the setting when that is larger
+// (a step with divisor 1 takes the setting as given).
+_ram := func(settingGiB, settingDivisor, fallbackGiB, tag, interceptMiB, ramPerByte) {
 	need := f.mib(interceptMiB).plus(f.size(tag).times(ramPerByte))
 	request := need.times(2).atLeast(f.gib(minRequestGiB))
-	if is_undefined(settingGiB) {
-		return request
+	fallbackMiB := fallbackGiB * 1024
+	if !is_undefined(settingGiB) {
+		shareMiB := int(settingGiB * 1024 / settingDivisor)
+		request = request.atLeast(f.mib(shareMiB))
+		if settingDivisor == 1 || shareMiB > fallbackMiB {
+			fallbackMiB = shareMiB
+		}
 	}
-	return request.atLeast(f.mib(int(settingGiB * 1024 / settingDivisor)))
+	return request.staticFallback(string(fallbackMiB) + "MiB")
 }
 
 parapredRam := func(settingGiB) {
-	return _ram(settingGiB, 1, "seqTable", parapredInterceptMiB, parapredRamPerByte)
+	return _ram(settingGiB, 1, 16, "seqTable", parapredInterceptMiB, parapredRamPerByte)
 }
 
 // Result processing takes half the Memory setting.
 processResultsRam := func(settingGiB) {
-	return _ram(settingGiB, 2, "cloneTable", processResultsInterceptMiB, processResultsRamPerByte)
+	return _ram(settingGiB, 2, 32, "cloneTable", processResultsInterceptMiB, processResultsRamPerByte)
 }
 
 mmseqsRam := func(settingGiB) {
-	return _ram(settingGiB, 1, "fasta", mmseqsInterceptMiB, mmseqsRamPerByte)
+	return _ram(settingGiB, 1, 32, "fasta", mmseqsInterceptMiB, mmseqsRamPerByte)
 }
 
 export {

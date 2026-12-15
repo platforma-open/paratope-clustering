@@ -66,3 +66,22 @@ TestMmseqsRam := func() {
 	test.isEqual(_gib(512), _eval(resources.mmseqsRam(512), "fasta", 67059732))
 	test.isEqual(_gib(4), _eval(resources.mmseqsRam(2), "fasta", 67059732))
 }
+
+TestStaticFallback := func() {
+	// field empty: the fixed requests the block made before the formulas
+	test.isEqual("16384MiB", f.fallbackOf(resources.parapredRam(undefined)))
+	test.isEqual("32768MiB", f.fallbackOf(resources.mmseqsRam(undefined)))
+	test.isEqual("32768MiB", f.fallbackOf(resources.processResultsRam(undefined)))
+	// field set: Parapred and MMseqs2 take it as given, result processing max(32, half)
+	test.isEqual("8192MiB", f.fallbackOf(resources.parapredRam(8)))
+	test.isEqual("8192MiB", f.fallbackOf(resources.mmseqsRam(8)))
+	test.isEqual("32768MiB", f.fallbackOf(resources.processResultsRam(8)))
+	test.isEqual("262144MiB", f.fallbackOf(resources.processResultsRam(512)))
+}
+
+TestOddAndFractionalMemorySetting := func() {
+	// 7 GiB halved is 3584 MiB, below the 4 GiB floor; 9 GiB halved is 4608 MiB
+	test.isEqual(_gib(4), _eval(resources.processResultsRam(7), "cloneTable", 1000000))
+	test.isEqual(4608 * 1048576, _eval(resources.processResultsRam(9), "cloneTable", 1000000))
+	test.isEqual(6656 * 1048576, _eval(resources.mmseqsRam(6.5), "fasta", 67059732))
+}
