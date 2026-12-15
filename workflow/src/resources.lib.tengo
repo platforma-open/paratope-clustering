@@ -6,10 +6,21 @@
 // inputs whose clonotype keys are 11 characters against 20 in the block: fewer bytes per
 // row, so a larger request per row. No upper bound: the backend clamps a request to the
 // node maximum.
+//
+// Where the backend retries an OOM on the steps' queue, the first request is 1.4 x need and an
+// OOM retries with 2x, then 4x that (oomRetry). Elsewhere a step keeps 2 x need and does not
+// retry: there oomRetry() starts at its last retry, 4x the request.
 
 exec := import("@platforma-sdk/workflow-tengo:exec")
+limits := import("@platforma-sdk/workflow-tengo:exec.limits")
 
 f := exec.formula
+
+needMultiple := 2
+retryNeedMultiple := 1.4
+
+// The steps run on the default queue.
+queue := "heavy"
 
 // Floor of every request, GiB
 minRequestGiB := 4
@@ -38,9 +49,10 @@ mmseqsRamPerByte := 9                // bytes of RAM per FASTA byte (8.4 rounded
 // fallbackGiB is the request on a backend that cannot report input sizes: the fixed request
 // the block made before the formulas, or the step's share of the setting when that is larger
 // (a step with divisor 1 takes the setting as given).
-_ram := func(settingGiB, settingDivisor, fallbackGiB, tag, interceptMiB, ramPerByte) {
+// retry selects the retry multiple of the need.
+_ram := func(retry, settingGiB, settingDivisor, fallbackGiB, tag, interceptMiB, ramPerByte) {
 	need := f.mib(interceptMiB).plus(f.size(tag).times(ramPerByte))
-	request := need.times(2).atLeast(f.gib(minRequestGiB))
+	request := need.times(retry ? retryNeedMultiple : needMultiple).atLeast(f.gib(minRequestGiB))
 	fallbackMiB := fallbackGiB * 1024
 	if !is_undefined(settingGiB) {
 		shareMiB := int(settingGiB * 1024 / settingDivisor)
@@ -52,21 +64,40 @@ _ram := func(settingGiB, settingDivisor, fallbackGiB, tag, interceptMiB, ramPerB
 	return request.staticFallback(string(fallbackMiB) + "MiB")
 }
 
-parapredRam := func(settingGiB) {
-	return _ram(settingGiB, 1, 16, "seqTable", parapredInterceptMiB, parapredRamPerByte)
+// forBackend returns the requests and the OOM retry of the steps on a backend: canRetry(queue)
+// is true where the backend retries an OOM on that queue. It is asked once, so a step gets the
+// smaller request exactly when it also gets oomRetry(). Result processing takes half the Memory
+// setting; retryOnOom(builder) calls builder.oomRetry() where the backend retries.
+forBackend := func(canRetry) {
+	retry := canRetry(queue) == true
+	return {
+		parapredRam: func(settingGiB) {
+			return _ram(retry, settingGiB, 1, 16, "seqTable", parapredInterceptMiB, parapredRamPerByte)
+		},
+		processResultsRam: func(settingGiB) {
+			return _ram(retry, settingGiB, 2, 32, "cloneTable", processResultsInterceptMiB, processResultsRamPerByte)
+		},
+		mmseqsRam: func(settingGiB) {
+			return _ram(retry, settingGiB, 1, 32, "fasta", mmseqsInterceptMiB, mmseqsRamPerByte)
+		},
+		retryOnOom: func(builder) {
+			if retry {
+				builder.oomRetry()
+			}
+			return builder
+		}
+	}
 }
 
-// Result processing takes half the Memory setting.
-processResultsRam := func(settingGiB) {
-	return _ram(settingGiB, 2, 32, "cloneTable", processResultsInterceptMiB, processResultsRamPerByte)
-}
-
-mmseqsRam := func(settingGiB) {
-	return _ram(settingGiB, 1, 32, "fasta", mmseqsInterceptMiB, mmseqsRamPerByte)
+// _backend is forBackend for the backend the workflow runs on.
+_backend := func() {
+	return forBackend(limits.oomFallbacksSupported)
 }
 
 export {
-	parapredRam: parapredRam,
-	processResultsRam: processResultsRam,
-	mmseqsRam: mmseqsRam
+	forBackend: forBackend,
+	parapredRam: func(settingGiB) { return _backend().parapredRam(settingGiB) },
+	processResultsRam: func(settingGiB) { return _backend().processResultsRam(settingGiB) },
+	mmseqsRam: func(settingGiB) { return _backend().mmseqsRam(settingGiB) },
+	retryOnOom: func(builder) { return _backend().retryOnOom(builder) }
 }
