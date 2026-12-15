@@ -119,7 +119,7 @@ self.body(func(inputs) {
 				arg("--sub-mat").argExpr("{pkg}/data/" + matrixFile)
 		}
 
-		mmseqs := mmseqsBuilder.
+		mmseqs := resources.retryOnOom(mmseqsBuilder).
 			addFile("input.fasta", inputs.fasta, { tag: "fasta" }).
 			saveFile("result_cluster.tsv").
 			saveStdoutStream().
@@ -129,7 +129,7 @@ self.body(func(inputs) {
 		mmseqsOutput := mmseqs.getStdoutStream()
 
 		// Step 2: Process results
-		result := exec.builder().
+		result := resources.retryOnOom(exec.builder()).
 			name("process-results").
 			software(processResultsSw).
 			resources({ onCPU: { cpu: 8, ram: resources.processResultsRam(inputs.mem) } }).
